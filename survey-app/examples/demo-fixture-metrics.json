@@ -1,0 +1,16 @@
+[
+  {
+    "data_kind": "demo_fixture",
+    "methodId": "M1",
+    "tasks": 2,
+    "coverage": 2,
+    "success": 2
+  },
+  {
+    "data_kind": "demo_fixture",
+    "methodId": "M2",
+    "tasks": 2,
+    "coverage": 2,
+    "success": 2
+  }
+]

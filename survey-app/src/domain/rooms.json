@@ -1,0 +1,62 @@
+[
+  {
+    "id": "study", "name": "Study area", "sharedSurface": "desk",
+    "objects": [
+      {"id":"headphones","name":"Headphones","width":23,"depth":23,"height":6},
+      {"id":"notebook","name":"Notebook","width":14,"depth":22,"height":2},
+      {"id":"cable","name":"Cable","width":10,"depth":10,"height":4},
+      {"id":"controller","name":"Controller","width":17,"depth":13,"height":6},
+      {"id":"glasses-case","name":"Glasses case","width":17,"depth":7,"height":5}
+    ],
+    "destinations": [
+      {"id":"desk","name":"Desk","width":82,"depth":45,"height":50},
+      {"id":"open-shelf","name":"Open shelf","width":43,"depth":33,"height":24},
+      {"id":"drawer","name":"Drawer","width":38,"depth":32,"height":8},
+      {"id":"side-table","name":"Side table","width":34,"depth":26,"height":40},
+      {"id":"cabinet","name":"Cabinet","width":47,"depth":35,"height":28}
+    ],
+    "activities": ["studying with a notebook","gaming with a controller"],
+    "shared": ["One resident studies while another games. Both use the desk.","One resident reviews notes while another plays a game. Both need space at the desk."],
+    "evaluation": ["One resident writes a study summary while another practises a game. Both use the desk.","One resident annotates notes while another starts a new game. Both use the desk."]
+  },
+  {
+    "id": "kitchen", "name": "Kitchen", "sharedSurface": "counter",
+    "objects": [
+      {"id":"mug","name":"Mug","width":12,"depth":10,"height":9},
+      {"id":"tea-tin","name":"Tea tin","width":10,"depth":10,"height":14},
+      {"id":"cutting-board","name":"Cutting board","width":23,"depth":34,"height":2},
+      {"id":"utensil-jar","name":"Utensil jar","width":13,"depth":13,"height":27},
+      {"id":"spice-jar","name":"Spice jar","width":7,"depth":7,"height":9}
+    ],
+    "destinations": [
+      {"id":"counter","name":"Counter","width":72,"depth":45,"height":45},
+      {"id":"open-shelf","name":"Open shelf","width":44,"depth":27,"height":32},
+      {"id":"drawer","name":"Drawer","width":42,"depth":38,"height":11},
+      {"id":"cupboard","name":"Cupboard","width":51,"depth":37,"height":36},
+      {"id":"trolley","name":"Trolley","width":31,"depth":26,"height":38}
+    ],
+    "activities": ["making tea","preparing lunch"],
+    "shared": ["One resident makes tea while the other prepares lunch. Both use the counter.","One resident brews another pot of tea while the other slices ingredients for lunch. Both use the counter."],
+    "evaluation": ["One resident makes tea for a visitor while the other assembles lunch. Both use the counter.","One resident prepares a cup of tea while the other portions lunch. Both use the counter."]
+  },
+  {
+    "id": "living", "name": "Living area", "sharedSurface": "coffee table",
+    "objects": [
+      {"id":"book","name":"Book","width":14,"depth":22,"height":6},
+      {"id":"remote","name":"Remote","width":5,"depth":18,"height":2},
+      {"id":"blanket","name":"Blanket","width":34,"depth":30,"height":15},
+      {"id":"headphones","name":"Headphones","width":23,"depth":23,"height":6},
+      {"id":"puzzle-box","name":"Puzzle box","width":29,"depth":23,"height":6}
+    ],
+    "destinations": [
+      {"id":"coffee-table","name":"Coffee table","width":100,"depth":48,"height":45},
+      {"id":"tv-stand","name":"TV stand","width":33,"depth":24,"height":24},
+      {"id":"sofa","name":"Sofa","width":84,"depth":43,"height":48},
+      {"id":"open-shelf","name":"Open shelf","width":41,"depth":26,"height":29},
+      {"id":"side-cabinet","name":"Side cabinet","width":52,"depth":36,"height":25}
+    ],
+    "activities": ["reading a book","doing a puzzle"],
+    "shared": ["One resident reads while another does a puzzle. Both use the coffee table.","One resident reads another chapter while the other sorts puzzle pieces. Both use the coffee table."],
+    "evaluation": ["One resident reads a new book while another starts a puzzle. Both use the coffee table.","One resident revisits a chapter while another finishes a puzzle section. Both use the coffee table."]
+  }
+]
