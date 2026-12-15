@@ -1,6 +1,6 @@
 # Phase 3 survey protocol map
 
-The pasted provisional protocol supplied on 15 December 2026 governs this implementation. The app uses one room in a session. Each room has five objects and five destinations, with a fixed 2D scene across contexts A, B, and C. See [room definitions](../survey-app/src/domain/rooms.json).
+The experimental setup and Waves 1–3 in `Phase3_User_Study_Research_Story_REVISED_CLEAN2.pdf` govern the scenarios and question wording. The deck is a provisional research reference. The task brief governs the implementation and publication. The app uses one room in a session. Each room has five objects and five destinations, with the same illustrated 2D scene across contexts A, B, and C. See [room definitions](../survey-app/src/domain/rooms.json).
 
 | Stage | Participant interaction | Saved record |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ For a full development solo session, the Q3 target is 15 fit and 9 held-out resp
 
 ## Dimension provenance
 
-The source is [the published scene definition](../site/study/scene.json) at baseline revision `ebe3d499a4919ed089681ea0793e6d5537f4cf91`. The source stores mesh dimensions as x, y, z in metres. The table maps x to width, z to depth, and y to height in centimetres, rounded up for clearance. The remaining object dimensions and usable destination subregions are demonstration assumptions.
+The source is [the legacy scene definition](https://github.com/mannytheshizzle/phase3-supervisor-demo/blob/ebe3d499a4919ed089681ea0793e6d5537f4cf91/site/study/scene.json) at baseline revision `ebe3d499a4919ed089681ea0793e6d5537f4cf91`. The source stores mesh dimensions as x, y, z in metres. The table maps x to width, z to depth, and y to height in centimetres, rounded up for clearance. The remaining object dimensions and usable destination subregions are demonstration assumptions.
 
 | Scene object ID | Configured object | Width × depth × height (cm) |
 | --- | --- | --- |
@@ -46,3 +46,8 @@ Test B enforces one Q1, four Q2, and two Q3 support answers for each person, all
 [session.ts](../survey-app/src/domain/session.ts) enforces transitions. Events have a monotonic index, timestamp, actor and target. The [JSON Schema](../survey-app/schemas/session.schema.json) describes the record shape. Before full export, the app validates the shape and replays ordered events to check the assignments, feasibility, lock sequencing, stimuli, and recorded responses. JSON preserves exact layouts and presentation order. CSV provides Q1 object rows, Q2 cell rows, Q3 candidate rows, Q4 question/person rows and Wave 3 person/method rows. A separate evaluation metrics export gives coverage and success counts.
 
 All entries are labeled `demonstration` or `demo_fixture`. [Examples](../survey-app/examples/) are generated only from explicit fixture commands. Free-text names, contact details and explanations are absent from the interface.
+
+
+## Supervisor Preview
+
+`?preview=1` mounts [a separate presentation route](../survey-app/src/components/SupervisorPreview.tsx). It shares the room renderer, layout editor, Q2 comparison, rating scale and wording with the survey. The study-area Situation A example follows the Q1 arrangement shown in the deck. The route uses deterministic preview fixtures derived from feasible layouts and the same sampling functions. Direct stage navigation, actor switching, and practice edits use transient view state. This route creates no session, opens no browser response database, and has no export or metrics controls.

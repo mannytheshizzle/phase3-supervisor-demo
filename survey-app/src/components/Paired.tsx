@@ -10,6 +10,7 @@ import type { z } from 'zod'
 import { Confirm, RatingScale, StepHeading } from './common'
 import { LayoutEditor, Scene } from './Scene'
 import type { Send } from './Solo'
+import { questions } from './prompts'
 
 export function Handoff({ pair, actor, switchTo }: {
   pair: Pair; actor: Person | null; switchTo: (person: Person) => void
@@ -36,7 +37,7 @@ export function PairFlow({ entry, ...props }: PairProps & { entry: Session['pair
   if (view.joint) {
     return <>
       <StepHeading label={`${taskLabel} · Q4d`} title="Privately endorse the final arrangement">{rolePrompt}
-        <p>How acceptable is the exact arrangement agreed in the discussion for you personally?</p>
+        <p>{questions.endorsement}</p>
       </StepHeading>
       <Scene room={room} layout={view.joint.final.layout} />
       {view.endorsed ? <Wait>Person {actor}’s endorsement is locked. Hand over the screen for the other person’s endorsement.</Wait>
@@ -68,7 +69,7 @@ function PrivateReview({
   return <>
     <StepHeading label={`${label} · ${choosing ? 'Q4b' : 'Q4a'} · Person ${actor}`}
       title={choosing ? 'Choose privately before discussion' : 'Rate the four shared layouts privately'}>{rolePrompt}
-      <p>{choosing ? 'Which candidate would you prefer? You may select None.' : 'How acceptable would this complete arrangement be for your role?'}</p>
+      <p>{choosing ? questions.privateChoice : questions.privateRating}</p>
     </StepHeading>
     <section className="review-layout">
       <div className="panel-top"><h2>Candidate {options[position]}</h2><p>{count} of 4 rated</p></div>
@@ -120,7 +121,7 @@ function JointDecision({ task, room, actor, send, busy, label, rolePrompt }: Pai
     (origin === 'candidate' || (feasible(room, layout) && !match)))
   return <>
     <StepHeading label={`${label} · Q4c`} title="Discuss and decide together">{rolePrompt}
-      <p>Both private submissions are locked. Discuss the options together and record what you actually decide.</p>
+      <p>{questions.joint} Both private submissions are locked. You can choose a candidate, make a new arrangement or record no agreement.</p>
     </StepHeading>
     <div className="candidate-tabs" role="group" aria-label="Joint outcome type">
       {([['candidate', 'Select a candidate'], ['constructed', 'Construct a new layout'], ['no_agreement', 'No agreement']] as const)
@@ -186,9 +187,9 @@ export function Evaluation({ entry, room, pair, actor, position, send, busy }: P
   const [cursor, setCursor] = useState(() => Math.max(0, view.proposals.findIndex(item => !view.ratings[item.alias])))
   const proposal = view.proposals[cursor]
   return <>
-    <StepHeading label={`Wave 3 · Held-out task ${position} of 2 · Person ${actor}`} title="Review anonymous proposed layouts">
+    <StepHeading label={`Wave 3 · Shared task ${position} of 2 · Person ${actor}`} title="Review anonymous proposed layouts">
       <p>{view.statement} Your role is {room.activities[counterpart(pair, actor).role]}.</p>
-      <p className="note">Illustrative proposals were prepared and locked before feedback. Rate each independently for your role.</p>
+      <p className="note">Illustrative proposals were prepared and locked before feedback. {questions.evaluation}</p>
     </StepHeading>
     {view.locked ? <Wait>Person {actor}’s assessment is locked. Hand over the screen for the other review.</Wait> : <>
       {proposal ? <section className="review-layout">

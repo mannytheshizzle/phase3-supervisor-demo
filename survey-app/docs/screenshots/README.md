@@ -12,3 +12,8 @@ Captured from the production build using the same Playwright flow that asserts e
 | Q4c | [Construct a joint arrangement](06-joint-construction.png) |
 | Wave 3 | [Blinded proposal review](07-blinded-review.png) |
 | Mobile | [Single-move preview and rating](08-mobile-preview.png) |
+| Supervisor Preview · study | [Study scene and slide arrangement](09-study-preview.png) |
+| Supervisor Preview · kitchen | [Kitchen scene](10-kitchen-preview.png) |
+| Supervisor Preview · living | [Living-area scene](11-living-preview.png) |
+| Supervisor Preview · Q2 | [Filled grid and original/proposed room layouts](12-supervisor-grid.png) |
+| Supervisor Preview · Q4c | [Example collective decision and arrangement](13-supervisor-joint.png) |

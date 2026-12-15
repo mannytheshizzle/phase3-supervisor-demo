@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, Check, CircleAlert, House, LockKeyhole, ShieldCheck } from 'lucide-react'
-import { cohortNames, counterpart } from './domain/cohorts'
+import { counterpart } from './domain/cohorts'
 import { coverage } from './domain/exports'
 import { roomById } from './domain/rooms'
 import { assessmentDone, partnerActor, pairOptions, pairTaskDone, soloDone, transition } from './domain/session'
@@ -11,6 +11,8 @@ import { FacilitatorTransport } from './pairTransport'
 import { Confirm, StepHeading } from './components/common'
 import { FullExport, Research } from './components/Research'
 import { Assignment, Welcome } from './components/Welcome'
+import { releaseId } from './buildInfo'
+import { SupervisorPreview } from './components/SupervisorPreview'
 import { SoloFlow } from './components/Solo'
 import { Evaluation, Handoff, PairFlow } from './components/Paired'
 import './styles.css'
@@ -118,8 +120,8 @@ function App() {
       if (supportActive) {
         const partner = partnerActor(session)
         if (actor !== partner) return <>
-          <StepHeading label="Test B · Facilitator handoff" title="Open the second private support screen">
-            <p>Hand the screen to Person {partner} for their own context A support questions.</p>
+          <StepHeading label="Facilitator handoff" title="Open the second private activity screen">
+            <p>Hand the screen to Person {partner} for their own activity in Situation A.</p>
           </StepHeading>
           <button className="button primary" onClick={() => transport.switchTo(partner)}>Act as Person {partner}</button>
         </>
@@ -134,25 +136,25 @@ function App() {
         <StepHeading label="Wave 1 · Session summary" title={session.contextOrder.length ? 'Individual tasks complete' : 'Known participant assignment'}>
           <p>{session.contextOrder.length
             ? `${counts.q1} preferred arrangements, ${counts.q2Rated} single-move ratings, and ${counts.q3Rated} whole-layout ratings are locked.`
-            : 'This Test A assignment represents a known development participant with prior solo data. The demo begins with the new pair.'}</p>
+            : 'This assignment begins with the two-person activities.'}</p>
         </StepHeading>
         <section className="panel"><h2>Continue to paired tasks</h2>
-          {support?.q3LockedAt && <p>Both people have completed their limited context A support questions.</p>}
+          {support?.q3LockedAt && <p>Both people have completed their individual activities.</p>}
           <p>Use one browser and switch privately between the two assigned people. Independent cross-device participation requires an approved backend.</p>
           <div className="export-buttons">{needsPartner ? <button className="button primary"
             onClick={() => send({ type: 'support_open' })}>Hand off for the second support set <ArrowRight size={17} /></button>
             : pairOptions(session).map(option => <button className="button primary" key={option.id}
             onClick={() => send({ type: 'pair_start', pairId: option.id })}>
-            {cohortNames[option.cohort]} · {option.id} <ArrowRight size={17} />
+            {option.id === session.assignedPair.id ? 'Continue with the assigned pair' : 'Continue with a new partner'} <ArrowRight size={17} />
           </button>)}</div>
-          {pairOptions(session).length > 1 && <p className="note">Choose Test A to keep this development participant’s solo record and demonstrate a new pair edge and blinded assessment.</p>}
+          {pairOptions(session).length > 1 && <p className="note">The facilitator can choose a new partner for the illustrative blinded review.</p>}
         </section>
       </>
     }
     if (!task && !review) return <>
       <StepHeading label={session.assessment.length ? 'Wave 3 · Summary' : 'Wave 2 · Summary'} title="All assigned tasks are complete">
         <p>{session.assessment.length ? 'Both independent assessments are locked. Close the demo to export the sealed responses.'
-          : 'The two paired decisions are recorded. Blinded evaluation is available for Test A and Test B assignments.'}</p>
+          : 'The two paired decisions are recorded. You have reached the end of this assignment.'}</p>
       </StepHeading>
       <Confirm label="Close demonstration" title="Close this demonstration?" description="Closed answers can be exported from this browser."
         onConfirm={() => send({ type: 'complete' })} disabled={failed.current} />
@@ -176,7 +178,7 @@ function App() {
       <div className="brand"><span className="brand-mark"><House size={23} /></span><span><strong>Shared Spaces</strong><small>Phase 3 survey</small></span></div>
       {session && <span className="save-state" role="status">{saveStatus === 'saving' ? 'Saving…'
         : saveStatus === 'failed' ? 'Save interrupted' : <><Check size={15} /> Saved locally</>}</span>}
-      <Research session={session} reset={reset} />
+      <Research session={session} reset={reset} practice={() => { setGuided(true); setScreen('assignment') }} />
     </div></header>
     <main id="main" className={`content ${!session && screen === 'welcome' ? 'landing' : ''}`}>
       {message && <div className="error" role="alert"><CircleAlert size={19} /> {message}
@@ -188,7 +190,8 @@ function App() {
           <StepHeading label="Local session" title="Resume your demonstration">
             <p>{roomById(session.participant.room).name} · {session.participant.id} · {session.completedAt ? 'Completed' : `Wave ${wave}`}</p>
           </StepHeading>
-          <button className="button primary" onClick={() => setScreen('welcome')}>Open saved session <ArrowRight size={17} /></button>
+          <div className="actions"><button className="button primary" onClick={() => setScreen('welcome')}>Open saved session <ArrowRight size={17} /></button>
+          <a className="button secondary" href="?preview=1">Supervisor Preview</a></div>
         </> : session ? <>
           <ol className="progress" aria-label="Survey stages">{['Individual tasks', 'Paired decisions', 'Blinded review'].map((label, index) =>
             <li key={label} data-state={session.completedAt || index + 1 < wave ? 'done' : index + 1 === wave ? 'current' : 'pending'}
@@ -199,8 +202,9 @@ function App() {
           onStart={next => { if (!failed.current) { save(next); setScreen('welcome') } }} />
           : <Welcome onAssign={useFixture => { setGuided(useFixture); setScreen('assignment') }} />}
     </main>
-    <footer className="site-footer"><span>Phase 3 · Supervisor walkthrough</span><span><LockKeyhole size={14} /> This demo stores answers on this device.</span></footer>
+    <footer className="site-footer"><span>Phase 3 · <span className="release-mark">Release {releaseId}</span></span><a href="demo-notice.html"><LockKeyhole size={14} /> Demonstration and privacy notice</a></footer>
   </>
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+const preview = new URLSearchParams(location.search).get('preview') === '1'
+createRoot(document.getElementById('root')!).render(<StrictMode>{preview ? <SupervisorPreview /> : <App />}</StrictMode>)

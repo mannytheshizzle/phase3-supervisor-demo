@@ -1,19 +1,34 @@
-# Review and deployment
+# GitHub Pages release and rollback
 
-## Audit of the existing publication
+The older hosted release is `167dd2eb985bef18` at commit `ebe3d499a4919ed089681ea0793e6d5537f4cf91`. It contains the original `site/`, release ledger, legacy scenes and notices. The commit is the rollback source. The revised demonstration is built from `survey-app/` at the Pages base path `/phase3-supervisor-demo/`.
 
-The GitHub repository’s baseline was commit `ebe3d499a4919ed089681ea0793e6d5537f4cf91` on `main`. It has a compiled static `site/` with bundled JS/CSS and no editable source app in the checkout. The scene, GLBs, legacy session schema and attribution live under `site/`. The legacy release verifier confirmed 170 files for release `167dd2eb985bef18`. The Pages URL returned HTTP 200 on 15 December 2026. [Existing published demonstration](https://mannytheshizzle.github.io/phase3-supervisor-demo/)
+## Prepare and verify
 
-The original notices identify HSSD under CC BY-NC 4.0, ReplicaCAD assets under the retained installed CC BY-NC 4.0 notice, and YCB under CC BY 4.0. Third-party software has separate notices and the per-file provenance records include revisions and hashes. The new schematic uses its own protocol configuration and reuses measured bounds from five matching legacy objects. Legacy meshes and notices stay with the original release, pending a separately reviewed scene match and licensed integration. [Original attribution](../site/licenses/ATTRIBUTION.txt)
+From the repository root, with Node 22 and Python 3 installed, run the lockfile install and the tests.
 
-The workflow listens only for `workflow_dispatch`, requires `PUBLISH_DEMO` and calls `python3 verify_release.py` before uploading `site/`. The feature branch adds an independent app under `survey-app/`. See the [local setup](../survey-app/README.md) to preview it.
+```sh
+cd survey-app
+npm ci
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+cd ..
+python3 scripts/prepare_release.py
+python3 verify_release.py
+```
 
-## Approval path
+The preparation script derives the visible release ID from the source inputs, builds the app, stages only the expected assets, versioned schema and notices, and runs the existing verifier before and after replacing `site/` and `RELEASE.json`. `site/build-info.json` exposes the release ID for deployment verification. Retained legacy notices identify the provenance and licensed restrictions of the earlier assets. The revised site uses original schematic artwork and excludes all legacy GLB meshes. Package notices come from the lockfile installation. The private slide reference and example responses are outside the public artifact.
 
-The review PR provides editable source, fixtures, tests and screenshots. A later publication change requires explicit owner approval of a specific artifact. After approval, produce a reproducible app build, document asset and software notices, stage and verify the exact release through the repository’s release process, then use the existing authorised manual workflow. Verify the URL from the successful job in a clean browser. The current Pages URL is the earlier compiled release.
+## Publish and verify
 
-## What a static site can support
+The existing Pages action accepts manual dispatch only. Review and merge the exact verified release on `main`. Using a GitHub account authorised to dispatch the workflow, run **Publish approved demo release** with `main` selected and `PUBLISH_DEMO` in the approval field. Any configured deployment-environment review remains a separate approval. [GitHub Actions workflow](https://github.com/mannytheshizzle/phase3-supervisor-demo/actions/workflows/pages.yml)
 
-Pages can serve the compiled survey and load its local fixtures. IndexedDB allows resume on the same browser and origin. The facilitator explicitly switches one browser between assigned roles. The screens hide the other person’s answers and the method mapping, while the browser’s developer tools and local store remain accessible to whoever controls the browser. The local database has no production authentication or access controls.
+After the workflow succeeds, open the site from a clean browser. Check the footer release ID and `build-info.json` against `RELEASE.json`. Open the normal route and the Supervisor Preview, refresh each, and confirm that question navigation works. [Public survey](https://mannytheshizzle.github.io/phase3-supervisor-demo/) · [Supervisor Preview](https://mannytheshizzle.github.io/phase3-supervisor-demo/?preview=1)
 
-Independent cross-device pairing requires an approved backend with private authenticated views, authoritative synchronization and append-only audit records. It also needs consent, retention, deletion, access rules, incident handling, owner and ethics approval, and an approved pre-registered split manifest. The [PairTransport interface](../survey-app/src/pairTransport.ts) supports a local facilitator; a future transport must submit decisions to an authoritative service and receive only server-projected views. This feature branch provisions no hosted services and includes no credentials.
+To roll back, restore `site/` and `RELEASE.json` from the recorded legacy commit onto a review branch. Run the verifier against that exact restoration, then use the same review, merge, manual dispatch and verification process.
+
+## Demonstration scope
+
+The survey uses IndexedDB and same-browser facilitator handoff. Participants’ private views are separate within the interface. Identifiers and responses in browser storage can be inspected by a browser owner. Supervisor Preview creates no session and stores no responses. Cross-device research sessions need an approved backend with authenticated views, consent, retention, deletion, and audit controls. See the [protocol deviations](protocol-deviations.md).

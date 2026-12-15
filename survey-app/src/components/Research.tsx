@@ -1,3 +1,4 @@
+import * as Dialog from '@radix-ui/react-dialog'
 import { Download, FlaskConical } from 'lucide-react'
 import { assessmentExport, coverage, fitExport, toCsv, verifySession } from '../domain/exports'
 import { cohortManifest, cohortNames } from '../domain/cohorts'
@@ -30,7 +31,7 @@ export function FullExport({ session }: { session: Session }) {
   </div>
 }
 
-export function Research({ session, reset }: { session: Session | null; reset: () => void }) {
+export function Research({ session, reset, practice }: { session: Session | null; reset: () => void; practice: () => void }) {
   const counts = session && coverage(session, true)
   const pairCompleted = session?.paired.filter(item => item.joint?.origin === 'no_agreement' || (
     item.endorsements.A && item.endorsements.B)).length ?? 0
@@ -40,7 +41,10 @@ export function Research({ session, reset }: { session: Session | null; reset: (
   const warnings = session?.solo.flatMap(solo => solo.q3?.warnings.map(warning => `Context ${solo.context}. ${warning}`) ?? []) ?? []
   return <Modal trigger={<button className="button top-button"><FlaskConical size={17} /> Research view</button>}
     title="Research view" description="Facilitator controls for this demonstration. This browser view has no production authentication.">
-    {!session || !counts || !bank ? <p>Start an assignment to inspect its candidate manifest and coverage.</p> : <>
+    {!session || !counts || !bank ? <div>
+      <p>Start an assignment to inspect its candidate manifest and coverage.</p>
+      <Dialog.Close className="button secondary" onClick={practice}>Practice with sample answers</Dialog.Close>
+    </div> : <>
       <dl className="details">
         <div><dt>Session</dt><dd>{session.id}</dd></div>
         <div><dt>Participant</dt><dd>{session.participant.id} · {cohortNames[session.participant.cohort]}</dd></div>

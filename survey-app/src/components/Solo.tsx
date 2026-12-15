@@ -3,10 +3,11 @@ import { ArrowLeft, ArrowRight, Check, CircleHelp } from 'lucide-react'
 import { decodeCandidate, singleMove } from '../domain/candidates'
 import type { Cell } from '../domain/candidates'
 import { activity, contextText, feasible } from '../domain/rooms'
-import type { Room } from '../domain/rooms'
-import type { Command, Score, Session } from '../domain/session'
+import type { Context, Layout, Room } from '../domain/rooms'
+import type { Command, Rating, Score, Session } from '../domain/session'
 import { Confirm, RatingScale, StepHeading } from './common'
 import { LayoutEditor, Scene } from './Scene'
+import { questions } from './prompts'
 
 export type Send = (...commands: Command[]) => boolean
 type SoloEntry = Session['solo'][number]
@@ -18,10 +19,10 @@ export function SoloFlow(props: Props) {
   const title = { Q1: 'Arrange the room', Q2: 'Rate one change at a time', Q3: 'Review complete arrangements' }[stage]
   const split = session.participant.cohort === 'test-b'
   return <>
-    <StepHeading label={`Wave 1 · ${stage} · Context ${solo.context} · ${session.solo.length} of ${session.contextOrder.length}`} title={title}>
+    <StepHeading label={`Wave 1 · ${stage} · Situation ${solo.context} · ${session.solo.length} of ${session.contextOrder.length}`} title={title}>
       <p>{contextText(room, solo.context, session.participant.role)}</p>
-      {stage === 'Q1' && <p>Arrange all five objects as you would prefer them for this activity.</p>}
-      {split && <p className="note">Test B support · one arrangement, four single-move ratings and two whole-layout ratings.</p>}
+      {stage === 'Q1' && <p>{questions.preferred}</p>}
+      {split && <p className="note">In this assignment you’ll place all five objects, rate four moves and review two complete arrangements.</p>}
     </StepHeading>
     {stage === 'Q1' && <>
       <LayoutEditor room={room} layout={solo.layout} onPlace={(objectId, destinationId, input) =>
@@ -45,76 +46,92 @@ export function SoloFlow(props: Props) {
   </>
 }
 
-function SingleMove({ session, solo, room, send, busy }: Props) {
-  const [selected, setSelected] = useState<Cell | null>(null)
+export function MoveGrid({ room, context, activityName, layout, cells, ratings, readOnly, onRate }: {
+  room: Room; context: Context; activityName: string; layout: Layout; cells: readonly Cell[]; ratings: Record<string, Rating>
+  readOnly: boolean; onRate?: (id: string, value: Score | 'skipped') => boolean
+}) {
+  const [selected, setSelected] = useState<Cell | null>(() => onRate ? null : cells.find(cell => cell.kind === 'rated_cell') ?? null)
   const heading = useRef<HTMLHeadingElement>(null)
   const gridButtons = useRef(new Map<string, HTMLButtonElement>())
-  const required = solo.q2Cells.filter(cell => cell.kind === 'rated_cell')
-  const missing = required.filter(cell => solo.q2Ratings[cell.id]?.status !== 'rated')
-  const activeRating = selected ? solo.q2Ratings[selected.id] : undefined
-  const preview = useMemo(() => selected ? singleMove(solo.layout, selected) : solo.layout, [solo.layout, selected])
+  const required = cells.filter(cell => cell.kind === 'rated_cell')
+  const missing = required.filter(cell => ratings[cell.id]?.status !== 'rated')
+  const activeRating = selected ? ratings[selected.id] : undefined
+  const proposed = useMemo(() => selected ? singleMove(layout, selected) : layout, [layout, selected])
   const moved = room.objects.find(object => object.id === selected?.objectId)
-  const from = room.destinations.find(destination => destination.id === (selected && solo.layout[selected.objectId]))
+  const originalId = selected ? layout[selected.objectId] : undefined
+  const from = room.destinations.find(destination => destination.id === originalId)
   const to = room.destinations.find(destination => destination.id === selected?.destinationId)
-  useEffect(() => { if (selected) heading.current?.focus() }, [selected])
+  const focusDetails = Boolean(onRate)
+  useEffect(() => {
+    if (selected && focusDetails) heading.current?.focus()
+  }, [selected, focusDetails])
   function returnToGrid() {
     const target = selected?.id
     setSelected(null)
     requestAnimationFrame(() => { if (target) gridButtons.current.get(target)?.focus() })
   }
   function record(value: Score | 'skipped') {
-    if (selected && send({ type: 'q2_rate', context: solo.context, target: selected.id, value })) returnToGrid()
+    if (selected && onRate?.(selected.id, value)) returnToGrid()
   }
+  return <div className="q2-panel" data-context={context}>
+    <p className="instruction">Select a cell to compare your preferred arrangement with a proposed change. Only one object moves.</p>
+    <section className="panel grid-panel" aria-label="Object by destination rating grid">
+      <div className="panel-top"><h2>Single-move grid</h2><p aria-live="polite">{required.length - missing.length} of {required.length} rated</p></div>
+      <table className="move-grid">
+        <thead><tr><th scope="col">Object</th>{room.destinations.map(destination => <th key={destination.id} scope="col">{destination.name}</th>)}</tr></thead>
+        <tbody>{room.objects.map(object => <tr key={object.id}><th scope="row">{object.name}</th>
+          {cells.filter(cell => cell.objectId === object.id).map(cell => {
+            const rating = ratings[cell.id]
+            const destination = room.destinations.find(item => item.id === cell.destinationId)!
+            return <td key={cell.id}>
+              {cell.kind === 'rated_cell' ?
+                <button type="button" ref={element => {
+                  if (element) gridButtons.current.set(cell.id, element)
+                  else gridButtons.current.delete(cell.id)
+                }} className="grid-cell" data-state={rating?.status ?? 'absent'} aria-pressed={selected?.id === cell.id}
+                  aria-label={`Move ${object.name} to ${destination.name}${rating?.status === 'rated' ? `, rated ${rating.value}` : ''}`}
+                  onClick={() => setSelected(cell)}>
+                  {rating?.status === 'rated' ? rating.value : rating?.status === 'skipped' ? 'Later' : '—'}
+                </button>
+                : <span className="grid-unavailable" data-state={cell.kind}>
+                  {cell.kind === 'original' ? 'Original' : cell.kind === 'impossible' ? 'N/A' : '—'}
+                </span>}
+            </td>
+          })}
+        </tr>)}</tbody>
+      </table>
+      <p className="legend"><CircleHelp size={15} /> N/A marks a move that does not fit. These moves need no rating.</p>
+    </section>
+    <section className="preview" aria-label="Full arrangement comparison">
+      <h2 tabIndex={-1} ref={heading}>{selected ? `Move ${moved?.name} to ${to?.name}` : 'Your preferred arrangement'}</h2>
+      {selected && <p className="move-key">Only {moved?.name.toLowerCase()} moves, from {from?.name.toLowerCase()} to {to?.name.toLowerCase()}. Everything else stays in place.</p>}
+      <div className={selected ? 'scene-comparison' : undefined}>
+        <Scene room={room} layout={layout} moved={selected?.objectId} marked={originalId} caption="Original arrangement" />
+        {selected && <Scene room={room} layout={proposed} moved={selected.objectId} marked={selected.destinationId} caption="Proposed arrangement" />}
+      </div>
+      {selected && <div className="rating-panel">
+        <RatingScale label={`How acceptable is the proposed arrangement for ${activityName}?`} disabled={readOnly}
+          value={activeRating?.status === 'rated' ? activeRating.value : undefined} onRate={record} />
+        {onRate && <button className="button text-button" disabled={readOnly} onClick={() => record('skipped')}>Return and rate later</button>}
+        <button className="button text-button" onClick={returnToGrid}>Close preview</button>
+      </div>}
+    </section>
+  </div>
+}
+
+function SingleMove({ session, solo, room, send, busy }: Props) {
+  const missing = solo.q2Cells.filter(cell => cell.kind === 'rated_cell' && solo.q2Ratings[cell.id]?.status !== 'rated')
   return <>
-    <p className="instruction">Choose a cell to preview the entire room with that one object moved. Rate how acceptable that change would be for {activity(room, solo.context, session.participant.role)}.</p>
-    <div className="split-panel">
-      <section className="panel grid-panel" aria-label="Object by destination rating grid">
-        <div className="panel-top"><h2>Single-move grid</h2><p aria-live="polite">{required.length - missing.length} of {required.length} rated</p></div>
-        <table className="move-grid">
-          <thead><tr><th scope="col">Object</th>{room.destinations.map(destination => <th key={destination.id} scope="col">{destination.name}</th>)}</tr></thead>
-          <tbody>{room.objects.map(object => <tr key={object.id}><th scope="row">{object.name}</th>
-            {solo.q2Cells.filter(cell => cell.objectId === object.id).map(cell => {
-              const rating = solo.q2Ratings[cell.id]
-              const destination = room.destinations.find(item => item.id === cell.destinationId)!
-              return <td key={cell.id}>
-                {cell.kind === 'rated_cell' ?
-                  <button type="button" ref={element => {
-                    if (element) gridButtons.current.set(cell.id, element)
-                    else gridButtons.current.delete(cell.id)
-                  }} className="grid-cell" data-state={rating?.status ?? 'absent'} aria-pressed={selected?.id === cell.id}
-                    aria-label={`Move ${object.name} to ${destination.name}${rating?.status === 'rated' ? `, rated ${rating.value}` : ''}`}
-                    onClick={() => setSelected(cell)}>
-                    {rating?.status === 'rated' ? rating.value : rating?.status === 'skipped' ? 'Later' : '—'}
-                  </button>
-                  : <span className="grid-unavailable" data-state={cell.kind}>
-                    {cell.kind === 'original' ? 'Original' : cell.kind === 'impossible' ? 'N/A' : 'Outside support'}
-                  </span>}
-              </td>
-            })}
-          </tr>)}</tbody>
-        </table>
-        <p className="legend"><CircleHelp size={15} /> N/A means the full one-move arrangement exceeds the configured space.</p>
-      </section>
-      <section className="preview" aria-label="Full arrangement preview">
-        <h2 tabIndex={-1} ref={heading}>{selected ? `Move ${moved?.name} to ${to?.name}` : 'Your preferred arrangement'}</h2>
-        <Scene room={room} layout={preview} moved={selected?.objectId} original={from?.name} />
-        {selected && <div className="rating-panel">
-          <RatingScale disabled={busy} value={activeRating?.status === 'rated' ? activeRating.value : undefined}
-            onRate={record} />
-          <button className="button text-button" disabled={busy} onClick={() => record('skipped')}>Return and rate later</button>
-          <button className="button text-button" onClick={returnToGrid}>Close preview</button>
-        </div>}
-      </section>
-    </div>
+    <MoveGrid room={room} context={solo.context} activityName={activity(room, solo.context, session.participant.role)}
+      layout={solo.layout} cells={solo.q2Cells} ratings={solo.q2Ratings} readOnly={busy}
+      onRate={(target, value) => send({ type: 'q2_rate', context: solo.context, target, value })} />
     <div className="footer-actions">
       {session.data_kind === 'demo_fixture' && missing.length > 0 && <button className="button secondary"
-        disabled={busy} onClick={() => {
-          if (send(...missing.map(cell => ({ type: 'q2_rate' as const, context: solo.context, target: cell.id, value: 3 as const })))) {
-            if (selected) returnToGrid()
-          }
-        }}>Fill remaining cells with fixture ratings</button>}
+        disabled={busy} onClick={() => send(...missing.map(cell => ({
+          type: 'q2_rate' as const, context: solo.context, target: cell.id, value: 3 as const,
+        })))}>Fill remaining cells with fixture ratings</button>}
       <Confirm label="Lock single-move ratings" title="Lock these ratings?"
-        description="Your single-move ratings for this context will be saved and locked."
+        description="Your ratings will be locked. Next you’ll review different complete arrangements."
         disabled={busy || missing.length > 0} onConfirm={() => send({ type: 'q2_lock', context: solo.context })} />
     </div>
   </>
@@ -131,7 +148,7 @@ function WholeLayouts({ session, solo, room, send, busy }: Props) {
     counter.current?.focus()
   }
   return <>
-    <p className="instruction">Imagine the robot arranged the room like this. How acceptable would the entire arrangement be for {activity(room, solo.context, session.participant.role)}?</p>
+    <p className="instruction">{questions.whole(activity(room, solo.context, session.participant.role))}</p>
     {stimulus && <section className="review-layout">
       <div className="panel-top"><h2 ref={counter} tabIndex={-1}>Arrangement {position + 1} of {plan.candidates.length}</h2>
         <p aria-live="polite">{plan.candidates.length - missing.length} rated</p></div>
@@ -153,7 +170,7 @@ function WholeLayouts({ session, solo, room, send, busy }: Props) {
           type: 'q3_rate' as const, context: solo.context, target: candidate.id, value: 4 as const,
         })))}>Fill remaining layouts with fixture ratings</button>}
       <Confirm label="Lock whole-layout ratings" title="Finish this context?"
-        description="Your whole-layout ratings for this context will be saved and locked."
+        description="These ratings will be locked. Continue to the next assigned activity or to your individual summary."
         disabled={busy || missing.length > 0} onConfirm={() => send({ type: 'q3_lock', context: solo.context })} />
     </div>
   </>

@@ -21,7 +21,7 @@ export function Welcome({ onAssign }: { onAssign: (guided: boolean) => void }) {
         <p>Arrange everyday objects around an activity, compare alternative layouts, and see how two people decide what works for them.</p>
         <div className="hero-actions">
           <button className="button primary" onClick={() => onAssign(false)}>Begin demonstration <ArrowRight size={19} /></button>
-          <button className="button secondary" onClick={() => onAssign(true)}>Guided supervisor walkthrough</button>
+          <a className="button secondary" href="?preview=1">Supervisor Preview</a>
         </div>
         <p className="local-note"><LockKeyhole size={16} /> Saved in this browser. Use demonstration answers only.</p>
       </div>
@@ -57,10 +57,9 @@ export function Assignment({ guided, onBack, onStart }: {
   const possible = useMemo(() => cohortManifest(valid ? seed : 31415).filter(pair => pair.cohort === cohort && pair.room === roomId),
     [valid, seed, cohort, roomId])
   const pair = possible.find(item => item.id === code) ?? possible[0]
-  const assigned = counterpart(pair, person)
   const room = roomById(roomId)
   return <>
-    <StepHeading label={guided ? 'Guided supervisor walkthrough' : 'Demo setup'} title="Choose an assignment">
+    <StepHeading label={guided ? 'Guided fixture session' : 'Demo setup'} title="Choose an assignment">
       <p>Each person receives one room. The shared activity assigns two different roles in the same room.</p>
       {guided && <p className="note">The guided path enables optional fixture answers for the solo questions. Enter both facilitated perspectives yourself. Exports are labeled demo_fixture.</p>}
     </StepHeading>
@@ -80,7 +79,7 @@ export function Assignment({ guided, onBack, onStart }: {
           </label>
         })}
       </fieldset>
-      <div className="assignment-grid panel">
+      <details className="assignment-options"><summary>Researcher setup</summary><div className="assignment-grid panel">
         <label>Cohort
           <select value={cohort} onChange={event => { setCohort(Cohort.parse(event.target.value)); setCode('') }}>
             {Cohort.options.map(option => <option key={option} value={option}>{cohortNames[option]}</option>)}
@@ -108,11 +107,10 @@ export function Assignment({ guided, onBack, onStart }: {
         <label className="checkbox"><input type="checkbox" checked={holdout} onChange={event => setHoldout(event.target.checked)} />
           Reserve eligible single-move ratings from fitting
         </label>
-      </div>
-      <p className="note">Demo participant {assigned.id}. {cohort === 'test-a'
-        ? 'Test A reuses a known participant’s existing solo data and starts with the pair.'
-        : cohort === 'test-b' ? 'Test B collects only the limited support items in context A before the pair.'
-          : 'Complete all three solo contexts for this room.'}</p>
+      </div></details>
+      <p className="note">{cohort === 'test-a' ? 'This assignment starts with the paired activities.'
+        : cohort === 'test-b' ? 'Each person completes a short individual task before the paired activities.'
+          : 'Complete three individual activities in this room before the paired activities.'}</p>
       <div className="review-nav">
         <button type="button" className="button secondary" onClick={onBack}>Back</button>
         <button type="submit" className="button primary" disabled={!valid}>Start assigned session <ArrowRight size={17} /></button>

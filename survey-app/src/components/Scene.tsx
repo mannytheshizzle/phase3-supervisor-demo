@@ -1,25 +1,21 @@
 import { DndContext, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import type { DragEndEvent } from '@dnd-kit/core'
 import {
-  Armchair, Book, BookOpen, Boxes, Cable, Coffee, CookingPot, Gamepad2, Glasses,
-  Headphones, LayoutGrid, Notebook, PanelsTopLeft, Puzzle, RectangleHorizontal, Smartphone,
-  Rows3, Table2, Utensils,
+  Book, BookOpen, Cable, Coffee, Gamepad2, Glasses, Headphones, Milk, Package, LayoutGrid, Notebook,
+  PanelsTopLeft, Puzzle, RectangleHorizontal, Smartphone, Utensils,
 } from 'lucide-react'
 import { useId, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { Layout, Room } from '../domain/rooms'
 import { feasible } from '../domain/rooms'
+import { FurnitureArt, RoomBackdrop } from './FurnitureArt'
 
 const objectIcons = {
   headphones: Headphones, notebook: Notebook, cable: Cable, controller: Gamepad2, 'glasses-case': Glasses,
-  mug: Coffee, 'tea-tin': Boxes, 'cutting-board': RectangleHorizontal, 'utensil-jar': Utensils, 'spice-jar': CookingPot,
+  mug: Coffee, 'tea-tin': Package, 'cutting-board': RectangleHorizontal, 'utensil-jar': Utensils, 'spice-jar': Milk,
   book: BookOpen, remote: Smartphone, blanket: PanelsTopLeft, 'puzzle-box': Puzzle,
 }
-const screens = {
-  desk: Table2, 'open-shelf': Rows3, drawer: PanelsTopLeft, 'side-table': Table2, cabinet: Boxes,
-  counter: Table2, cupboard: Boxes, trolley: LayoutGrid, 'coffee-table': Table2, 'tv-stand': RectangleHorizontal,
-  sofa: Armchair, 'side-cabinet': Boxes,
-}
+const enclosed = new Set(['drawer', 'cabinet', 'cupboard', 'side-cabinet'])
 
 function ItemIcon({ id, size = 18 }: { id: string; size?: number }) {
   const Icon = objectIcons[id as keyof typeof objectIcons] ?? Book
@@ -30,7 +26,7 @@ type ObjectSpec = Room['objects'][number]
 type Destination = Room['destinations'][number]
 
 function ObjectToken({ object, highlighted }: { object: ObjectSpec; highlighted?: boolean }) {
-  return <span className={`object-chip ${highlighted ? 'moved' : ''}`}><ItemIcon id={object.id} />{object.name}</span>
+  return <span data-object={object.id} className={`object-chip ${highlighted ? 'moved' : ''}`}><ItemIcon id={object.id} />{object.name}</span>
 }
 
 function activateWithKeyboard(event: KeyboardEvent<HTMLButtonElement>, activate: () => void) {
@@ -41,35 +37,61 @@ function activateWithKeyboard(event: KeyboardEvent<HTMLButtonElement>, activate:
 }
 
 function Place({
-  destination, room, layout, moved, onPlace, allowed,
+  destination, room, layout, moved, marked, onPlace, allowed, blocked,
 }: {
-  destination: Destination; room: Room; layout: Layout; moved?: string; onPlace?: () => void; allowed?: boolean
+  destination: Destination; room: Room; layout: Layout; moved?: string; marked?: string
+  onPlace?: () => void; allowed?: boolean; blocked?: string
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: destination.id, disabled: !onPlace || !allowed })
-  const Icon = screens[destination.id as keyof typeof screens] ?? Table2
+  const { setNodeRef, isOver } = useDroppable({ id: destination.id, disabled: !onPlace })
+  const explanation = useId()
   const occupants = room.objects.filter(object => layout[object.id] === destination.id)
-  return <div ref={setNodeRef} className={`place place-${room.destinations.indexOf(destination)} ${isOver ? 'over' : ''} ${allowed ? 'available' : ''}`}>
+  const isMarked = marked === destination.id
+  return <div ref={setNodeRef} data-destination={destination.id}
+    className={`place place-${room.destinations.indexOf(destination)} ${isOver && allowed ? 'over' : ''} ${allowed ? 'available' : ''}`}
+    data-marked={isMarked} data-blocked={allowed === false}>
     <div className="place-heading">
-      <Icon size={19} aria-hidden="true" />
-      {onPlace && allowed !== undefined
-        ? <button className="place-button" type="button" disabled={!allowed} onClick={onPlace} onKeyDown={event => activateWithKeyboard(event, onPlace)} aria-label={`Place in ${destination.name}`}>{destination.name}</button>
+      {onPlace
+        ? <button className="place-button" type="button" aria-disabled={allowed === false || allowed === undefined} onClick={onPlace}
+          onKeyDown={event => activateWithKeyboard(event, onPlace)} aria-label={`Place in ${destination.name}`}
+          aria-describedby={blocked ? explanation : undefined}>{destination.name}</button>
         : <strong>{destination.name}</strong>}
     </div>
+    <FurnitureArt destination={destination.id} />
     <div className="occupants">
       {occupants.length ? occupants.map(object => <ObjectToken key={object.id} object={object} highlighted={object.id === moved} />)
         : <span className="vacant">Empty</span>}
     </div>
+    {blocked && <small className="fit-note" id={explanation}>{blocked}</small>}
+    {enclosed.has(destination.id) && <details className="storage-inspection">
+      <summary>Inspect contents</summary>
+      <p>{occupants.length ? occupants.map(object => object.name).join(', ') : 'Nothing inside.'}</p>
+    </details>}
   </div>
 }
 
-export function Scene({ room, layout, moved, original }: { room: Room; layout: Layout; moved?: string; original?: string }) {
+type FloorProps = {
+  room: Room; layout: Layout; moved?: string; marked?: string
+  place?: (destinationId: string) => void; blocked?: (destination: Destination) => string | undefined
+  selecting?: boolean
+}
+function Floorplan({ room, layout, moved, marked, place, blocked, selecting }: FloorProps) {
+  return <div className="floorplan" data-room={room.id}>
+    <div className="floor-detail"><RoomBackdrop /></div>
+    {room.destinations.map(destination => {
+      const reason = blocked?.(destination)
+      return <Place key={destination.id} room={room} destination={destination} layout={layout} moved={moved} marked={marked}
+        allowed={selecting ? !reason : undefined} blocked={reason} onPlace={place ? () => place(destination.id) : undefined} />
+    })}
+  </div>
+}
+
+export function Scene({ room, layout, moved, marked, caption }: {
+  room: Room; layout: Layout; moved?: string; marked?: string; caption?: string
+}) {
   const label = useId()
   return <section className="scene" aria-labelledby={label}>
-    <div className="scene-title"><span id={label}><LayoutGrid size={17} /> {room.name} layout</span><span>Five fixed destinations</span></div>
-    {moved && <p className="move-key">Highlighted object moves from {original}.</p>}
-    <div className="floorplan">
-      {room.destinations.map(destination => <Place key={destination.id} room={room} destination={destination} layout={layout} moved={moved} />)}
-    </div>
+    <div className="scene-title"><span id={label}><LayoutGrid size={17} /> {caption ?? `${room.name} layout`}</span></div>
+    <Floorplan room={room} layout={layout} moved={moved} marked={marked} />
   </section>
 }
 
@@ -92,14 +114,22 @@ export function LayoutEditor({ room, layout, onPlace, onRemove }: {
   const [selected, setSelected] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
-  const canPlace = (objectId: string, destinationId: string) => feasible(room, { ...layout, [objectId]: destinationId }, false)
+  function reasonFor(objectId: string, destination: Destination) {
+    if (feasible(room, { ...layout, [objectId]: destination.id }, false)) return
+    const object = room.objects.find(item => item.id === objectId)!
+    return feasible(room, { [objectId]: destination.id }, false)
+      ? `Needs more room beside the objects already in ${destination.name.toLowerCase()}.`
+      : `${object.name} does not fit in ${destination.name.toLowerCase()}.`
+  }
   const placement = (objectId: string, destinationId: string, input: 'click' | 'drag') => {
-    if (!canPlace(objectId, destinationId)) {
-      setMessage('That object does not fit in the available space.')
+    const destination = room.destinations.find(item => item.id === destinationId)!
+    const reason = reasonFor(objectId, destination)
+    if (reason) {
+      setMessage(reason)
       return
     }
     onPlace(objectId, destinationId, input)
-    setMessage(`${room.objects.find(object => object.id === objectId)?.name} placed in ${room.destinations.find(destination => destination.id === destinationId)?.name}.`)
+    setMessage(`${room.objects.find(object => object.id === objectId)?.name} placed in ${destination.name}.`)
     setSelected(null)
     if (input === 'click') {
       const remaining = room.objects.find(object => object.id !== objectId && !layout[object.id])
@@ -124,16 +154,14 @@ export function LayoutEditor({ room, layout, onPlace, onRemove }: {
     <section className="scene" aria-label="Arrangement editor">
       <div className="scene-title"><span><LayoutGrid size={17} /> {room.name} layout</span><span>{Object.keys(layout).length} of 5 placed</span></div>
       <div className="editor-tools">
-        <p>Drag an object, or select it and choose a destination.</p>
+        <p>Drag an object to a piece of furniture, or select it and choose a destination. Outlined destinations can take the selected object.</p>
         <div className="tray" role="group" aria-label="Objects">{room.objects.map(object => <TrayObject key={object.id} object={object}
           selected={selected === object.id} assigned={room.destinations.find(destination => destination.id === layout[object.id])?.name}
           onSelect={() => { setSelected(object.id); setMessage(`Choose a destination for ${object.name}.`) }} />)}</div>
       </div>
-      <div className="floorplan">
-        {room.destinations.map(destination => <Place key={destination.id} room={room} destination={destination} layout={layout}
-          allowed={selected ? canPlace(selected, destination.id) : undefined}
-          onPlace={() => { if (selected) placement(selected, destination.id, 'click') }} />)}
-      </div>
+      <Floorplan room={room} layout={layout} selecting={Boolean(selected)}
+        blocked={destination => selected ? reasonFor(selected, destination) : undefined}
+        place={destinationId => { if (selected) placement(selected, destinationId, 'click') }} />
       {selected && layout[selected] && <button className="button text-button"
         onClick={returnToTray} onKeyDown={event => activateWithKeyboard(event, returnToTray)}>Return selected object to tray</button>}
       <p className="scene-status" aria-live="polite">{message || 'Placement uses the configured demonstration dimensions.'}</p>
