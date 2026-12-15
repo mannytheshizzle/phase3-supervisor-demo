@@ -1,0 +1,4 @@
+Shared Spaces is a non-commercial research demonstration.
+The legacy dataset notices are retained for attribution and provenance.
+This release uses original schematic illustrations and sends no participant data.
+It includes no legacy 3D meshes or recorded responses.
